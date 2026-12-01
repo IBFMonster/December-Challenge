@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>December Challenge</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+:root{color-scheme:dark;--bg:#101114;--panel:#181a20;--panel2:#20232b;--border:#2b2f39;--text:#f1f2f5;--muted:#969daa;--red:#ef5350;--blue:#4285f4;--green:#34a853}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;background:var(--bg);color:var(--text);font:15px/1.5 Inter,system-ui,sans-serif}main{width:min(980px,calc(100% - 32px));margin:42px auto}
+header{display:flex;justify-content:space-between;align-items:flex-end;gap:20px;margin-bottom:26px}h1{font-size:clamp(27px,4vw,34px);letter-spacing:-1px;margin:0;font-weight:650}h2{margin:0 0 12px 2px;font-size:18px;font-weight:600}.subtitle{color:var(--muted);margin:5px 0 0;font-size:14px}button{font:inherit}
+.profile-button,.reset{background:var(--panel);color:var(--text);border:1px solid var(--border);border-radius:12px;padding:18px 14px;cursor:pointer;font-weight:600}.profile-button:hover,.reset:hover{background:var(--panel2);border-color:#697386}.reset{padding:8px 12px;color:var(--muted);font-weight:400}
+.key{display:flex;flex-wrap:wrap;gap:10px 20px;align-items:center;padding:13px 16px;background:var(--panel);border:1px solid var(--border);border-radius:12px;margin-bottom:18px}.key-title{color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.09em}.legend{display:inline-flex;align-items:center;gap:8px;color:#d9dce3;font-size:13px}.dot{width:10px;height:10px;border-radius:50%;display:inline-block}.red.dot{background:var(--red)}.blue.dot{background:var(--blue)}.green.dot{background:var(--green)}
+.table-wrap{overflow-x:auto;border:1px solid var(--border);border-radius:14px;background:var(--panel)}table{border-collapse:collapse;width:100%;min-width:720px}th,td{padding:14px 10px;text-align:center;border-bottom:1px solid var(--border)}thead th{color:var(--muted);font-size:12px;background:#1b1e25}th:first-child,td:first-child{text-align:left;padding-left:20px;min-width:210px}tbody tr:last-child td{border-bottom:0}.cell,.tick{width:34px;height:34px;border-radius:9px;border:1px solid #454b58;background:#252832;cursor:pointer;vertical-align:middle}.cell.red{background:var(--red);border-color:var(--red)}.cell.blue{background:var(--blue);border-color:var(--blue)}.cell.green{background:var(--green);border-color:var(--green)}.tick{color:white;font-size:19px;font-weight:700}.tick.checked{background:#303641;border-color:#727d90}.section{margin-top:28px}.hint{color:var(--muted);font-size:12px;margin:12px 2px 0}#sync-status{min-height:20px}@media(max-width:640px){main{margin:25px auto;width:calc(100% - 20px)}header{align-items:flex-start}}
+</style></head>
+<body><main>
+<section id="picker" style="margin-bottom:28px"><div style="text-align:center;margin-bottom:18px"><h1>December Challenge</h1><p class="subtitle">Choose whose progress you want to view.</p></div>
+<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;max-width:560px;margin:auto"><button class="profile-button" data-profile="IBFMonster">IBFMonster</button><button class="profile-button" data-profile="Kasper">Kasper</button></div></section>
+<div id="app" hidden><header><div><h1 id="heading">Tracker</h1><p class="subtitle">Tap a box to update your progress.</p></div><button class="reset" id="reset">Reset week</button></header>
+<section class="key"><span class="key-title">Namaz key</span><span class="legend"><i class="dot red"></i> Qada</span><span class="legend"><i class="dot blue"></i> On Time</span><span class="legend"><i class="dot green"></i> In Masjid</span></section>
+<section class="section"><h2>Namaz</h2><div class="table-wrap"><table><thead id="nh"></thead><tbody id="namaz"></tbody></table></div></section>
+<section class="section"><h2>Health</h2><div class="table-wrap"><table><thead id="hh"></thead><tbody id="health"></tbody></table></div></section>
+<section class="section"><h2>Religious</h2><div class="table-wrap"><table><thead id="rh"></thead><tbody id="religious"></tbody></table></div></section>
+<p class="hint">Changes sync through the cloud. Click sequence: empty → red → blue → green → empty.</p><p class="hint" id="sync-status" role="status" aria-live="polite">Connecting…</p><button class="reset" id="back" style="margin-top:12px">← Choose another tracker</button></div>
+</main>
+<script>
+(()=>{
+const URL="https://dsitbmznzscbhnrzylkn.supabase.co",KEY="sb_publishable_Xelhem7-tWL_IzjUE7mKMA_p2Uqe1w7",db=window.supabase.createClient(URL,KEY);
+const days=["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunday"],prayers=["Fajr","Zuhr","Asr","Maghrib","Isha"],healthTopics=["Calisthenics/Gym","Walk","No Junk Food Eaten","Slept before 11pm","Only Water Drank"],religiousTopics=["Read Quran Atleast 1 Page","Morning Adhkar"],states=["empty","red","blue","green"];
+let profile=null,namaz={},extra={},channel=null,loading=false,saveTimer=null,saveQueue=Promise.resolve();
+const status=document.getElementById("sync-status"),say=(s,err)=>{status.textContent=s;status.style.color=err?"#ef7774":"#969daa"};
+function renderHead(id){let h=document.getElementById(id);h.innerHTML="<tr><th>"+(id==="nh"?"Prayer":"Topic")+"</th>"+days.map(d=>"<th>"+d+"</th>").join("")+"</tr>"}
+function cell(state,click,cls){let b=document.createElement("button");b.type="button";b.className=cls+" "+state;b.addEventListener("click",click);return b}
+function render(){
+renderHead("nh");renderHead("hh");renderHead("rh");
+let n=document.getElementById("namaz"),h=document.getElementById("health"),r=document.getElementById("religious");n.innerHTML="";h.innerHTML="";r.innerHTML="";
+prayers.forEach(p=>{let tr=document.createElement("tr"),td=document.createElement("td");td.textContent=p;tr.append(td);days.forEach(d=>{let c=document.createElement("td"),k=d+"|"+p;c.append(cell(namaz[k]||"empty",()=>{let i=states.indexOf(namaz[k]||"empty"),v=states[(i+1)%4];if(v==="empty")delete namaz[k];else namaz[k]=v;render();save()}, "cell"));tr.append(c)});n.append(tr)});
+[[healthTopics,"Health",h],[religiousTopics,"Religious",r]].forEach(([topics,section,body])=>topics.forEach(t=>{let tr=document.createElement("tr"),td=document.createElement("td");td.textContent=t;tr.append(td);days.forEach(d=>{let c=document.createElement("td"),k=section+"|"+t+"|"+d;c.append(cell(extra[k]?"checked":"",()=>{if(extra[k])delete extra[k];else extra[k]=true;render();save()},"tick"));if(extra[k])c.firstChild.textContent="✓";tr.append(c)});body.append(tr)}));
+}
+function save(){if(!profile||loading)return;clearTimeout(saveTimer);saveTimer=setTimeout(()=>{let p=profile,data={namaz:{...namaz},extra:{...extra}};saveQueue=saveQueue.then(async()=>{let {error}=await db.from("tracker_data").upsert({profile:p,data,updated_at:new Date().toISOString()},{onConflict:"profile"});if(error)throw error;if(profile===p)say("Synced to cloud ✓")}).catch(e=>{console.error(e);if(profile===p)say("Sync error: "+e.message,true)})},180);say("Saving…")}
+async function openProfile(p){profile=p;loading=true;namaz={};extra={};document.getElementById("picker").hidden=true;document.getElementById("app").hidden=false;document.getElementById("heading").textContent=p+"'s Tracker";render();say("Connecting to cloud…");if(channel)await db.removeChannel(channel);
+channel=db.channel("tracker-"+p).on("postgres_changes",{event:"*",schema:"public",table:"tracker_data",filter:"profile=eq."+p},e=>{if(e.new&&e.new.data&&profile===p){namaz=e.new.data.namaz||{};extra=e.new.data.extra||{};render();say("Updated from cloud ✓")}});
+await new Promise(resolve=>{channel.subscribe(s=>{if(s==="SUBSCRIBED"||s==="CHANNEL_ERROR"||s==="TIMED_OUT")resolve()})});
+let {data,error}=await db.from("tracker_data").select("data").eq("profile",p).maybeSingle();if(error){loading=false;say("Could not load: "+error.message,true);return}
+if(data){namaz=data.data?.namaz||{};extra=data.data?.extra||{}}else{let result=await db.from("tracker_data").upsert({profile:p,data:{namaz:{},extra:{}}},{onConflict:"profile"});if(result.error)say("Could not initialise: "+result.error.message,true)}
+loading=false;render();if(!error)say("Connected · live cloud sync active ✓")}
+document.querySelectorAll("[data-profile]").forEach(b=>b.addEventListener("click",()=>openProfile(b.dataset.profile)));
+document.getElementById("reset").addEventListener("click",()=>{if(confirm("Clear all statuses for "+profile+"?")){namaz={};extra={};render();save()}});
+document.getElementById("back").addEventListener("click",async()=>{clearTimeout(saveTimer);await saveQueue;if(channel){await db.removeChannel(channel);channel=null}profile=null;document.getElementById("app").hidden=true;document.getElementById("picker").hidden=false;say("Choose a tracker.")});
+say("Choose a tracker to begin.");
+})();
+</script></body></html>
