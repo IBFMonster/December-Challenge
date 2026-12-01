@@ -76,7 +76,8 @@
     font-weight: 700; transition: background .12s ease, border-color .12s ease;
   }
   .tick-cell:hover { border-color: #858d9d; }
-  .tick-cell.checked { background: #303641; border-color: #727d90; }
+  .tick-cell.cross { background: #3a2529; border-color: #d65b66; color: #ff7b86; }
+  .tick-cell.checked { background: #26392f; border-color: #4c9b69; color: #72d995; }
   .topic-table { table-layout: fixed; min-width: 920px; }
   .topic-table th:first-child, .topic-table td:first-child { width: 260px; }
   .topic-table th:not(:first-child), .topic-table td:not(:first-child) { width: 94px; }
@@ -149,7 +150,7 @@
       </table>
     </div>
   </section>
-  <p class="hint">Click sequence: empty → red → blue → green → empty. Progress is saved automatically and synced across devices.</p>
+  <p class="hint">Namaz: empty → red → blue → green. Health and Religious: empty → cross → tick → empty. Progress is saved automatically and synced across devices.</p>
   <button class="reset" id="back-to-profiles" style="margin-top:16px">← Choose another tracker</button>
   </div>
 </main>
@@ -254,15 +255,19 @@
     return button;
   }
   function makeTickCell(key, label) {
-    const checked = extraProgress[key] === true;
+    // Keep older saved true values compatible by treating them as ticks.
+    const current = extraProgress[key] === "cross" ? "cross" :
+      (extraProgress[key] === "tick" || extraProgress[key] === true) ? "tick" : "empty";
     const button = document.createElement("button");
-    button.className = `tick-cell${checked ? " checked" : ""}`;
+    button.className = `tick-cell${current === "cross" ? " cross" : current === "tick" ? " checked" : ""}`;
     button.type = "button";
-    button.textContent = checked ? "✓" : "";
-    button.setAttribute("aria-label", `${label}: ${checked ? "checked" : "unchecked"}. Click to toggle.`);
-    button.title = `${label} · ${checked ? "Completed" : "Not completed"}`;
+    button.textContent = current === "cross" ? "✕" : current === "tick" ? "✓" : "";
+    const stateLabel = current === "cross" ? "cross" : current === "tick" ? "tick" : "empty";
+    button.setAttribute("aria-label", `${label}: ${stateLabel}. Click to change.`);
+    button.title = `${label} · ${stateLabel}`;
     button.addEventListener("click", () => {
-      if (extraProgress[key] === true) delete extraProgress[key]; else extraProgress[key] = true;
+      const next = current === "empty" ? "cross" : current === "cross" ? "tick" : "empty";
+      if (next === "empty") delete extraProgress[key]; else extraProgress[key] = next;
       queueSave(); renderAll();
     });
     return button;
