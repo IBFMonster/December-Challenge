@@ -152,6 +152,15 @@
       </table>
     </div>
   </section>
+  <section class="section" id="study-section">
+    <h2>Study</h2>
+    <div class="table-wrap">
+      <table class="topic-table" aria-label="Weekly Study tracker">
+        <thead id="study-head"></thead>
+        <tbody id="study-body"></tbody>
+      </table>
+    </div>
+  </section>
   <p class="hint">Namaz: empty → red → blue → green. Health and Religious: empty → cross → tick → empty. Progress is saved automatically and synced across devices.</p>
   <button class="reset" id="back-to-profiles" style="margin-top:16px">← Choose another tracker</button>
   </div>
@@ -166,6 +175,7 @@
   const prayers = ["Fajr", "Zuhr", "Asr", "Maghrib", "Isha"];
   const healthTopics = ["Calisthenics/Gym", "Walk", "No Junk Food Eaten", "Slept before 11pm", "Only Water Drank"];
   const religiousTopics = ["Read Quran Atleast 1 Page", "Morning Adhkar"];
+  const studyTopics = ["One CIAES Topic Done"];
   const states = ["empty", "red", "blue", "green"];
   let activeProfile = null;
   let namazProgress = {};
@@ -305,11 +315,14 @@
   }
   function renderAll() {
     renderNamaz();
-    renderTopicTable("health-head", "health-body", healthTopics, "Health");
-    renderTopicTable("religious-head", "religious-body", religiousTopics, "Religious");
+    const isZypher = activeProfile === "Zypher";
+    renderTopicTable("health-head", "health-body", isZypher ? healthTopics.filter(topic => topic !== "Calisthenics/Gym") : healthTopics, "Health");
+    renderTopicTable("religious-head", "religious-body", isZypher ? religiousTopics.filter(topic => topic !== "Morning Adhkar") : religiousTopics, "Religious");
+    document.getElementById("study-section").hidden = !isZypher;
+    renderTopicTable("study-head", "study-body", isZypher ? studyTopics : [], "Study");
   }
   document.getElementById("reset").addEventListener("click", () => {
-    if (confirm(`Clear all Namaz, Health and Religious statuses for ${activeProfile}?`)) {
+    if (confirm(`Clear all Namaz, Health, Religious and Study statuses for ${activeProfile}?`)) {
       namazProgress = {}; extraProgress = {}; queueSave(); renderAll();
     }
   });
